@@ -1,0 +1,6 @@
+{
+  "name": "EditalFoco",
+  "description": "Aplicativo offline-first para organização de estudos de concursos com Pomodoro resiliente, ciclos, agendas, revisões híbridas, métricas e bloqueador local de distrações.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

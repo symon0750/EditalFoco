@@ -1,0 +1,60 @@
+<resources>
+    <string name="app_name">EditalFoco</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_focus">Foco</string>
+    <string name="nav_planner">Estudos</string>
+    <string name="nav_metrics">Métricas</string>
+    <string name="nav_settings">Configurações</string>
+
+    <!-- General actions -->
+    <string name="action_save">Salvar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_delete">Excluir</string>
+    <string name="action_archive">Arquivar</string>
+    <string name="action_restore">Restaurar</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_start_focus">Iniciar foco</string>
+    <string name="action_restore_defaults">Restaurar sugeridos</string>
+    <string name="action_back">Voltar</string>
+    <string name="action_settings">Configurações</string>
+    <string name="action_blocker">Bloqueador</string>
+
+    <!-- Focus modes -->
+    <string name="mode_focus">Foco</string>
+    <string name="mode_short_break">Pausa curta</string>
+    <string name="mode_long_break">Pausa longa</string>
+
+    <!-- Timer controls -->
+    <string name="cd_timer_play">Iniciar temporizador</string>
+    <string name="cd_timer_pause">Pausar temporizador</string>
+    <string name="cd_timer_skip">Pular etapa atual</string>
+    <string name="cd_timer_stop">Encerrar sessão</string>
+    <string name="cd_open_blocker">Abrir bloqueador de distrações</string>
+    <string name="cd_open_timer_settings">Abrir configurações do temporizador</string>
+    <string name="cd_select_context">Selecionar contexto de estudo</string>
+
+    <!-- Notifications -->
+    <string name="channel_timer_name">Temporizador Pomodoro</string>
+    <string name="channel_timer_desc">Acompanhamento contínuo da sessão de foco e pausas.</string>
+    <string name="channel_timer_alert_name">Alertas de término</string>
+    <string name="channel_timer_alert_desc">Avisos ao concluir um bloco de foco ou pausa.</string>
+    <string name="channel_blocker_name">Proteção de foco</string>
+    <string name="channel_blocker_desc">Serviço local de monitoramento de aplicativos e sites bloqueados.</string>
+    <string name="notif_focus_running">Sessão de foco em andamento</string>
+    <string name="notif_break_running">Pausa em andamento</string>
+    <string name="notif_focus_finished_title">Foco concluído</string>
+    <string name="notif_focus_finished_body">Bom trabalho. Hora de registrar sua pausa.</string>
+    <string name="notif_break_finished_title">Pausa finalizada</string>
+    <string name="notif_break_finished_body">Pronto para retomar os estudos?</string>
+    <string name="notif_blocker_active_title">Bloqueador local ativo</string>
+    <string name="notif_blocker_active_body">Monitorando apps e sites distrativos durante o foco.</string>
+    <string name="notif_distraction_title">App distrativo detectado</string>
+    <string name="notif_distraction_body">Volte para sua sessão de estudo no EditalFoco.</string>
+
+    <!-- Blocker redirect -->
+    <string name="redirect_title">Foco em andamento</string>
+    <string name="redirect_message">O aplicativo %1$s está bloqueado durante sua sessão.</string>
+    <string name="redirect_action_return">Voltar ao EditalFoco</string>
+</resources>
