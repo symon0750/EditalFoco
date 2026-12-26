@@ -67,76 +67,33 @@ fun StartSessionSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val isLockedReview = initialContext.sourceType == SessionSourceType.REVIEW && initialContext.reviewTaskId != null
+    val isLockedReview = StartSessionContextHelper.isLockedReview(initialContext)
+    // Kept un-remembered so midnight rollover refreshes labels on recomposition.
     val todayEpochDay = DateUtils.todayEpochDay()
 
-    var sourceType by remember(initialContext) {
-        mutableStateOf(if (isLockedReview) SessionSourceType.REVIEW else initialContext.sourceType)
+    var draft by remember(initialContext) {
+        mutableStateOf(StartSessionContextHelper.initialDraft(initialContext))
     }
-    var selectedSubjectId by remember(initialContext) { mutableStateOf(initialContext.subjectId) }
-    var selectedTopicId by remember(initialContext) { mutableStateOf(initialContext.topicId) }
-    var selectedCycleItemId by remember(initialContext) { mutableStateOf(initialContext.cycleItemId) }
-    var selectedScheduleBlockId by remember(initialContext) { mutableStateOf(initialContext.scheduleBlockId) }
-    var selectedReviewTaskId by remember(initialContext) { mutableStateOf(initialContext.reviewTaskId) }
-    var selectedActivityId by remember(initialContext) { mutableStateOf(initialContext.activityTypeId) }
-    var notes by remember(initialContext) { mutableStateOf(initialContext.initialNotes) }
-    var requestReview by remember(initialContext) { mutableStateOf(initialContext.requestReviewAfterSession) }
 
     val activeSubjects = remember(subjects) { subjects.filter { !it.isArchived } }
-    val filteredTopics = remember(topics, selectedSubjectId) {
-        if (selectedSubjectId == null) emptyList() else topics.filter { it.subjectId == selectedSubjectId && !it.isArchived }
+    val filteredTopics = remember(topics, draft.selectedSubjectId) {
+        if (draft.selectedSubjectId == null) emptyList() else topics.filter { it.subjectId == draft.selectedSubjectId && !it.isArchived }
     }
     val activeActivities = remember(activityTypes) { activityTypes.filter { it.isActive } }
-    val isReviewOriginSelected = !isLockedReview && sourceType == SessionSourceType.REVIEW
-    val selectedReviewTask = remember(pendingReviewTasks, selectedReviewTaskId) {
-        pendingReviewTasks.find { it.id == selectedReviewTaskId }
+    val isReviewOriginSelected = !isLockedReview && draft.sourceType == SessionSourceType.REVIEW
+    val selectedReviewTask = remember(pendingReviewTasks, draft.selectedReviewTaskId) {
+        pendingReviewTasks.find { it.id == draft.selectedReviewTaskId }
     }
-    val canConfirmSession = !isReviewOriginSelected || selectedReviewTask != null
+    val canConfirmSession = StartSessionContextHelper.canConfirm(isReviewOriginSelected, selectedReviewTask)
 
-    fun buildContext(): SessionContext {
-        val activity = activeActivities.find { it.id == selectedActivityId }
-
-        if (isReviewOriginSelected && selectedReviewTask != null) {
-            return SessionContext(
-                sourceType = SessionSourceType.REVIEW,
-                subjectId = selectedReviewTask.subjectId,
-                subjectName = selectedReviewTask.subjectName,
-                topicId = selectedReviewTask.topicId,
-                topicTitle = selectedReviewTask.topicTitle,
-                activityTypeId = activity?.id,
-                activityTypeName = activity?.name,
-                reviewTaskId = selectedReviewTask.id,
-                initialNotes = notes,
-                requestReviewAfterSession = false,
-            )
-        }
-
-        val subject = activeSubjects.find { it.id == selectedSubjectId }
-        val topic = filteredTopics.find { it.id == selectedTopicId }
-
-        val effectiveSource = when {
-            isLockedReview -> SessionSourceType.REVIEW
-            sourceType == SessionSourceType.CYCLE && selectedCycleItemId != null -> SessionSourceType.CYCLE
-            sourceType == SessionSourceType.WEEKLY_SCHEDULE && selectedScheduleBlockId != null -> SessionSourceType.WEEKLY_SCHEDULE
-            else -> SessionSourceType.FREE
-        }
-        val finalTopicId = topic?.id ?: if (isLockedReview) initialContext.topicId else null
-
-        return SessionContext(
-            sourceType = effectiveSource,
-            subjectId = subject?.id ?: if (isLockedReview) initialContext.subjectId else null,
-            subjectName = subject?.name ?: if (isLockedReview) initialContext.subjectName else null,
-            topicId = finalTopicId,
-            topicTitle = topic?.title ?: if (isLockedReview) initialContext.topicTitle else null,
-            activityTypeId = activity?.id,
-            activityTypeName = activity?.name,
-            cycleItemId = if (effectiveSource == SessionSourceType.CYCLE) selectedCycleItemId else null,
-            scheduleBlockId = if (effectiveSource == SessionSourceType.WEEKLY_SCHEDULE) selectedScheduleBlockId else null,
-            reviewTaskId = if (isLockedReview) initialContext.reviewTaskId else null,
-            initialNotes = notes,
-            requestReviewAfterSession = !isLockedReview && finalTopicId != null && requestReview,
-        )
-    }
+    fun buildContext(): SessionContext = StartSessionContextHelper.buildContext(
+        draft = draft,
+        initialContext = initialContext,
+        activeSubjects = activeSubjects,
+        filteredTopics = filteredTopics,
+        activeActivities = activeActivities,
+        selectedReviewTask = selectedReviewTask,
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -190,47 +147,15 @@ fun StartSessionSheet(
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     originOptions.forEachIndexed { idx, (origin, label) ->
                         SegmentedButton(
-                            selected = sourceType == origin,
+                            selected = draft.sourceType == origin,
                             onClick = {
-                                sourceType = origin
-                                when (origin) {
-                                    SessionSourceType.CYCLE -> {
-                                        val first = activeCycleItems.firstOrNull()
-                                        if (first != null && selectedCycleItemId == null) {
-                                            selectedCycleItemId = first.id
-                                            selectedSubjectId = first.subjectId
-                                            selectedTopicId = null
-                                        }
-                                        selectedScheduleBlockId = null
-                                        selectedReviewTaskId = null
-                                    }
-                                    SessionSourceType.WEEKLY_SCHEDULE -> {
-                                        val first = todayScheduleBlocks.firstOrNull()
-                                        if (first != null && selectedScheduleBlockId == null) {
-                                            selectedScheduleBlockId = first.id
-                                            selectedSubjectId = first.subjectId
-                                            selectedTopicId = null
-                                        }
-                                        selectedCycleItemId = null
-                                        selectedReviewTaskId = null
-                                    }
-                                    SessionSourceType.REVIEW -> {
-                                        selectedCycleItemId = null
-                                        selectedScheduleBlockId = null
-                                        requestReview = false
-                                        val first = pendingReviewTasks.firstOrNull()
-                                        if (first != null && pendingReviewTasks.none { it.id == selectedReviewTaskId }) {
-                                            selectedReviewTaskId = first.id
-                                            selectedSubjectId = first.subjectId
-                                            selectedTopicId = first.topicId
-                                        }
-                                    }
-                                    SessionSourceType.FREE -> {
-                                        selectedCycleItemId = null
-                                        selectedScheduleBlockId = null
-                                        selectedReviewTaskId = null
-                                    }
-                                }
+                                draft = StartSessionContextHelper.selectOrigin(
+                                    draft = draft,
+                                    origin = origin,
+                                    activeCycleItems = activeCycleItems,
+                                    todayScheduleBlocks = todayScheduleBlocks,
+                                    pendingReviewTasks = pendingReviewTasks,
+                                )
                             },
                             shape = SegmentedButtonDefaults.itemShape(index = idx, count = originOptions.size),
                             icon = {},
@@ -247,7 +172,7 @@ fun StartSessionSheet(
                 }
             }
 
-            if (!isLockedReview && sourceType == SessionSourceType.CYCLE) {
+            if (!isLockedReview && draft.sourceType == SessionSourceType.CYCLE) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Item do ciclo ativo", style = MaterialTheme.typography.titleSmall)
                     if (activeCycleItems.isEmpty()) {
@@ -263,14 +188,8 @@ fun StartSessionSheet(
                         ) {
                             activeCycleItems.forEach { item ->
                                 FilterChip(
-                                    selected = selectedCycleItemId == item.id,
-                                    onClick = {
-                                        selectedCycleItemId = item.id
-                                        selectedSubjectId = item.subjectId
-                                        if (topics.none { it.id == selectedTopicId && it.subjectId == item.subjectId }) {
-                                            selectedTopicId = null
-                                        }
-                                    },
+                                    selected = draft.selectedCycleItemId == item.id,
+                                    onClick = { draft = StartSessionContextHelper.selectCycleItem(draft, item, topics) },
                                     label = { Text("${item.subjectName} (${item.accumulatedMinutes}/${item.targetMinutes}m)") },
                                 )
                             }
@@ -279,7 +198,7 @@ fun StartSessionSheet(
                 }
             }
 
-            if (!isLockedReview && sourceType == SessionSourceType.WEEKLY_SCHEDULE) {
+            if (!isLockedReview && draft.sourceType == SessionSourceType.WEEKLY_SCHEDULE) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Bloco de hoje na agenda", style = MaterialTheme.typography.titleSmall)
                     if (todayScheduleBlocks.isEmpty()) {
@@ -295,14 +214,8 @@ fun StartSessionSheet(
                         ) {
                             todayScheduleBlocks.forEach { block ->
                                 FilterChip(
-                                    selected = selectedScheduleBlockId == block.id,
-                                    onClick = {
-                                        selectedScheduleBlockId = block.id
-                                        selectedSubjectId = block.subjectId
-                                        if (topics.none { it.id == selectedTopicId && it.subjectId == block.subjectId }) {
-                                            selectedTopicId = null
-                                        }
-                                    },
+                                    selected = draft.selectedScheduleBlockId == block.id,
+                                    onClick = { draft = StartSessionContextHelper.selectScheduleBlock(draft, block, topics) },
                                     label = { Text("${block.subjectName} (${block.targetMinutes}m)") },
                                 )
                             }
@@ -323,19 +236,14 @@ fun StartSessionSheet(
                         )
                     } else {
                         pendingReviewTasks.forEach { task ->
-                            val isSelected = selectedReviewTaskId == task.id
+                            val isSelected = draft.selectedReviewTaskId == task.id
                             val dueLabel = when {
                                 task.dueDateEpochDay < todayEpochDay -> "Atrasada"
                                 task.dueDateEpochDay == todayEpochDay -> "Hoje"
                                 else -> DateUtils.formatDateShortBr(task.dueDateEpochDay)
                             }
                             Surface(
-                                onClick = {
-                                    selectedReviewTaskId = task.id
-                                    selectedSubjectId = task.subjectId
-                                    selectedTopicId = task.topicId
-                                    requestReview = false
-                                },
+                                onClick = { draft = StartSessionContextHelper.selectReviewTask(draft, task) },
                                 shape = MaterialTheme.shapes.medium,
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.primaryContainer
@@ -418,38 +326,21 @@ fun StartSessionSheet(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             FilterChip(
-                                selected = selectedSubjectId == null,
-                                onClick = {
-                                    selectedSubjectId = null
-                                    selectedTopicId = null
-                                    selectedCycleItemId = null
-                                    selectedScheduleBlockId = null
-                                    sourceType = SessionSourceType.FREE
-                                    requestReview = false
-                                },
+                                selected = draft.selectedSubjectId == null,
+                                onClick = { draft = StartSessionContextHelper.selectFreeSubject(draft) },
                                 label = { Text("Livre") },
                             )
                             activeSubjects.forEach { subject ->
                                 FilterChip(
-                                    selected = selectedSubjectId == subject.id,
+                                    selected = draft.selectedSubjectId == subject.id,
                                     onClick = {
-                                        selectedSubjectId = subject.id
-                                        if (selectedTopicId != null && topics.none { it.id == selectedTopicId && it.subjectId == subject.id }) {
-                                            selectedTopicId = null
-                                            requestReview = false
-                                        }
-                                        if (sourceType == SessionSourceType.CYCLE &&
-                                            activeCycleItems.none { it.id == selectedCycleItemId && it.subjectId == subject.id }
-                                        ) {
-                                            selectedCycleItemId = null
-                                            sourceType = SessionSourceType.FREE
-                                        }
-                                        if (sourceType == SessionSourceType.WEEKLY_SCHEDULE &&
-                                            todayScheduleBlocks.none { it.id == selectedScheduleBlockId && it.subjectId == subject.id }
-                                        ) {
-                                            selectedScheduleBlockId = null
-                                            sourceType = SessionSourceType.FREE
-                                        }
+                                        draft = StartSessionContextHelper.selectSubject(
+                                            draft = draft,
+                                            subjectId = subject.id,
+                                            topics = topics,
+                                            activeCycleItems = activeCycleItems,
+                                            todayScheduleBlocks = todayScheduleBlocks,
+                                        )
                                     },
                                     label = { Text(subject.name) },
                                 )
@@ -468,17 +359,14 @@ fun StartSessionSheet(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         FilterChip(
-                            selected = selectedTopicId == null,
-                            onClick = {
-                                selectedTopicId = null
-                                requestReview = false
-                            },
+                            selected = draft.selectedTopicId == null,
+                            onClick = { draft = StartSessionContextHelper.selectGeneralTopic(draft) },
                             label = { Text("Geral") },
                         )
                         filteredTopics.forEach { topic ->
                             FilterChip(
-                                selected = selectedTopicId == topic.id,
-                                onClick = { selectedTopicId = topic.id },
+                                selected = draft.selectedTopicId == topic.id,
+                                onClick = { draft = draft.copy(selectedTopicId = topic.id) },
                                 label = { Text(topic.title) },
                                 modifier = Modifier.testTag("start_topic_chip_${topic.id}"),
                             )
@@ -496,10 +384,8 @@ fun StartSessionSheet(
                 ) {
                     activeActivities.forEach { activity ->
                         FilterChip(
-                            selected = selectedActivityId == activity.id,
-                            onClick = {
-                                selectedActivityId = if (selectedActivityId == activity.id) null else activity.id
-                            },
+                            selected = draft.selectedActivityId == activity.id,
+                            onClick = { draft = StartSessionContextHelper.toggleActivity(draft, activity.id) },
                             label = { Text(activity.name) },
                             leadingIcon = {
                                 Icon(
@@ -516,8 +402,8 @@ fun StartSessionSheet(
 
             // 5. Anotação opcional
             OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
+                value = draft.notes,
+                onValueChange = { draft = draft.copy(notes = it) },
                 label = { Text("Anotação (opcional)") },
                 placeholder = { Text("Ex.: Ler até o art. 37, fazer 20 questões...") },
                 modifier = Modifier
@@ -528,9 +414,9 @@ fun StartSessionSheet(
             )
 
             // 6. Agendar revisão (somente com assunto selecionado e fora de revisão)
-            if (!isLockedReview && !isReviewOriginSelected && selectedTopicId != null) {
+            if (!isLockedReview && !isReviewOriginSelected && draft.selectedTopicId != null) {
                 Surface(
-                    onClick = { requestReview = !requestReview },
+                    onClick = { draft = draft.copy(requestReview = !draft.requestReview) },
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     modifier = Modifier.fillMaxWidth().testTag("context_schedule_review_row"),
@@ -540,8 +426,8 @@ fun StartSessionSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
-                            checked = requestReview,
-                            onCheckedChange = { requestReview = it },
+                            checked = draft.requestReview,
+                            onCheckedChange = { draft = draft.copy(requestReview = it) },
                             modifier = Modifier.testTag("context_schedule_review_checkbox"),
                         )
                         Spacer(Modifier.width(4.dp))
