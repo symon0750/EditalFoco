@@ -281,6 +281,7 @@ class PomodoroController(
                 mode = mode,
                 totalMillis = durationMillis,
                 remainingMillis = durationMillis,
+                completedFocusInRound = completedFocusInRound,
                 context = sessionContext,
                 lastFinishedMode = null,
                 isBlockerActive = blockerActive,

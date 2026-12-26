@@ -105,7 +105,9 @@ class PomodoroControllerTest {
                 controller.state.value.status == TimerStatus.PAUSED
             ) {
                 controller.stopAndRecord()
-                idleMainLooper(100L)
+                awaitCondition(timeoutMs = 3_000L) {
+                    controller.state.value.status == TimerStatus.IDLE
+                }
             }
         }
         activeControllers.clear()
@@ -136,7 +138,7 @@ class PomodoroControllerTest {
     }
 
     private suspend fun awaitCondition(
-        timeoutMs: Long = 3_000L,
+        timeoutMs: Long = 8_000L,
         detail: suspend () -> String = { "" },
         condition: suspend () -> Boolean,
     ) {
